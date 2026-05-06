@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * Service de transações. Orquestra operações entre Repository e AssetService.
@@ -92,5 +93,51 @@ public class TransactionService {
         List<Transaction> transactions = getTransactionsByTicker(ticker);
         return assetService.getAssetInfo(ticker, transactions);
     }
-}
 
+    /**
+     * Deleta uma transação (soft delete).
+     * 
+     * @param id ID da transação
+     */
+    @Transactional
+    public void deleteTransaction(Long id) {
+        Transaction transaction = transactionRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Transaction not found"));
+        transaction.setDeleted(true);
+        transactionRepository.save(transaction);
+    }
+
+    /**
+     * Obtém todos os tickers únicos com transações.
+     * 
+     * @return Lista de tickers
+     */
+    public List<String> getAllTickers() {
+        return transactionRepository.findAllTickers();
+    }
+
+    /**
+     * Obtém o portfólio completo (todos os ativos com informações).
+     * 
+     * @return Lista de AssetInfoDTO
+     */
+    public List<AssetInfoDTO> getPortfolio() {
+        List<String> tickers = getAllTickers();
+        return tickers.stream()
+                .map(this::getAssetInfo)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Obtém histórico de transações para um ticker em formato DTO.
+     * 
+     * @param ticker Ticker do ativo
+     * @return Lista de TransactionResponseDTO
+     */
+    public List<TransactionResponseDTO> getTransactionHistory(String ticker) {
+        List<Transaction> transactions = getTransactionsByTicker(ticker);
+        return transactions.stream()
+                .map(TransactionResponseDTO::fromEntity)
+                .collect(Collectors.toList());
+    }
+}

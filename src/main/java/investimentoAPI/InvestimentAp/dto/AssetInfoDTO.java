@@ -17,4 +17,6 @@ public class AssetInfoDTO {
     private BigDecimal averagePrice;
     private BigDecimal totalQuantity;
     private BigDecimal totalInvested;
+    private BigDecimal currentPrice;
+    private BigDecimal unrealizedPL;
 }

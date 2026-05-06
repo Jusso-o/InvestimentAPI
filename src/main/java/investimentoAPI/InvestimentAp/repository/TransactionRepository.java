@@ -19,4 +19,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
 
     @Query("SELECT t FROM Transaction t WHERE t.ticker = :ticker AND t.deleted = false ORDER BY t.timestamp ASC")
     List<Transaction> findAllByTickerForAveragePrice(@Param("ticker") String ticker);
+
+    @Query("SELECT DISTINCT t.ticker FROM Transaction t WHERE t.deleted = false")
+    List<String> findAllTickers();
 }

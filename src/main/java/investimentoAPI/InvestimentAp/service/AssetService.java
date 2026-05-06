@@ -17,6 +17,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AssetService {
 
+    private final PriceService priceService;
+
     /**
      * Calcula o preço médio baseado em transações de compra.
      * 
@@ -75,6 +77,22 @@ public class AssetService {
     }
 
     /**
+     * Calcula o lucro/prejuízo não realizado.
+     * 
+     * @param averagePrice Preço médio
+     * @param currentPrice Preço atual
+     * @param totalQuantity Quantidade total
+     * @return Lucro/prejuízo não realizado
+     */
+    public BigDecimal calculateUnrealizedPL(BigDecimal averagePrice, BigDecimal currentPrice, BigDecimal totalQuantity) {
+        if (totalQuantity.compareTo(BigDecimal.ZERO) == 0) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal priceDifference = currentPrice.subtract(averagePrice);
+        return priceDifference.multiply(totalQuantity).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /**
      * Agrega informações sobre um ativo.
      * 
      * @param ticker Ticker do ativo
@@ -85,13 +103,16 @@ public class AssetService {
         BigDecimal averagePrice = calculateAveragePrice(transactions);
         BigDecimal totalQuantity = calculateTotalBalance(transactions);
         BigDecimal totalInvested = calculateTotalInvested(transactions);
+        BigDecimal currentPrice = priceService.getCurrentPrice(ticker);
+        BigDecimal unrealizedPL = calculateUnrealizedPL(averagePrice, currentPrice, totalQuantity);
 
         return AssetInfoDTO.builder()
                 .ticker(ticker)
                 .averagePrice(averagePrice)
                 .totalQuantity(totalQuantity)
                 .totalInvested(totalInvested)
+                .currentPrice(currentPrice)
+                .unrealizedPL(unrealizedPL)
                 .build();
     }
 }
-

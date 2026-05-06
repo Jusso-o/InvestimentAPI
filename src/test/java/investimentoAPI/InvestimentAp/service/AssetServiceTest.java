@@ -145,5 +145,28 @@ class AssetServiceTest {
         // Balance: -50
         assertEquals(BigDecimal.valueOf(-50), totalBalance);
     }
-}
 
+    @Test
+    void testCalculateUnrealizedPL() {
+        BigDecimal averagePrice = BigDecimal.valueOf(50.00);
+        BigDecimal currentPrice = BigDecimal.valueOf(60.00);
+        BigDecimal totalQuantity = BigDecimal.valueOf(100);
+
+        BigDecimal unrealizedPL = assetService.calculateUnrealizedPL(averagePrice, currentPrice, totalQuantity);
+
+        // P/L: (60 - 50) * 100 = 1000
+        assertEquals(BigDecimal.valueOf(1000.00), unrealizedPL);
+    }
+
+    @Test
+    void testCalculateUnrealizedPLZeroQuantity() {
+        BigDecimal averagePrice = BigDecimal.valueOf(50.00);
+        BigDecimal currentPrice = BigDecimal.valueOf(60.00);
+        BigDecimal totalQuantity = BigDecimal.ZERO;
+
+        BigDecimal unrealizedPL = assetService.calculateUnrealizedPL(averagePrice, currentPrice, totalQuantity);
+
+        // P/L: 0
+        assertEquals(BigDecimal.ZERO, unrealizedPL);
+    }
+}

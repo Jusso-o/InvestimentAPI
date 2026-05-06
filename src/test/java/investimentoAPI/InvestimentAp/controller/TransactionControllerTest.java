@@ -14,9 +14,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
+import java.util.Collections;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -71,6 +73,8 @@ class TransactionControllerTest {
                 .averagePrice(BigDecimal.valueOf(100))
                 .totalQuantity(BigDecimal.valueOf(100))
                 .totalInvested(BigDecimal.valueOf(10000))
+                .currentPrice(BigDecimal.valueOf(150))
+                .unrealizedPL(BigDecimal.valueOf(5000))
                 .build();
 
         when(transactionService.getAssetInfo(eq("AAPL"))).thenReturn(assetInfo);
@@ -78,7 +82,9 @@ class TransactionControllerTest {
         mockMvc.perform(get("/api/transactions/AAPL/info"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ticker").value("AAPL"))
-                .andExpect(jsonPath("$.averagePrice").value(100));
+                .andExpect(jsonPath("$.averagePrice").value(100))
+                .andExpect(jsonPath("$.currentPrice").value(150))
+                .andExpect(jsonPath("$.unrealizedPL").value(5000));
     }
 
     @Test
@@ -88,5 +94,49 @@ class TransactionControllerTest {
         mockMvc.perform(get("/api/transactions/AAPL/balance"))
                 .andExpect(status().isOk())
                 .andExpect(content().string("100"));
+    }
+
+    @Test
+    void testGetTransactionHistory() throws Exception {
+        TransactionResponseDTO transaction = TransactionResponseDTO.builder()
+                .id(1L)
+                .ticker("AAPL")
+                .quantity(BigDecimal.valueOf(10))
+                .price(BigDecimal.valueOf(100))
+                .type(Transaction.TransactionType.BUY)
+                .build();
+
+        when(transactionService.getTransactionHistory(eq("AAPL"))).thenReturn(Collections.singletonList(transaction));
+
+        mockMvc.perform(get("/api/transactions/AAPL/history"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].ticker").value("AAPL"))
+                .andExpect(jsonPath("$[0].type").value("BUY"));
+    }
+
+    @Test
+    void testDeleteTransaction() throws Exception {
+        doNothing().when(transactionService).deleteTransaction(1L);
+
+        mockMvc.perform(delete("/api/transactions/1"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void testGetProfitLoss() throws Exception {
+        AssetInfoDTO assetInfo = AssetInfoDTO.builder()
+                .ticker("AAPL")
+                .averagePrice(BigDecimal.valueOf(100))
+                .totalQuantity(BigDecimal.valueOf(10))
+                .totalInvested(BigDecimal.valueOf(1000))
+                .currentPrice(BigDecimal.valueOf(150))
+                .unrealizedPL(BigDecimal.valueOf(500))
+                .build();
+
+        when(transactionService.getAssetInfo(eq("AAPL"))).thenReturn(assetInfo);
+
+        mockMvc.perform(get("/api/transactions/AAPL/profit-loss"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("500.00"));
     }
 }

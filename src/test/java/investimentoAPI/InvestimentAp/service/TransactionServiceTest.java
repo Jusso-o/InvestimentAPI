@@ -1,5 +1,6 @@
 package investimentoAPI.InvestimentAp.service;
 
+import investimentoAPI.InvestimentAp.dto.AssetInfoDTO;
 import investimentoAPI.InvestimentAp.dto.TransactionRequestDTO;
 import investimentoAPI.InvestimentAp.dto.TransactionResponseDTO;
 import investimentoAPI.InvestimentAp.entity.Transaction;
@@ -15,10 +16,13 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -161,5 +165,78 @@ class TransactionServiceTest {
 
         assertTrue(exception.getMessage().contains("Available: 30, Requested: 50"));
     }
-}
 
+    @Test
+    void testDeleteTransaction() {
+        Transaction transaction = new Transaction();
+        transaction.setId(1L);
+        transaction.setDeleted(false);
+
+        when(transactionRepository.findById(1L)).thenReturn(java.util.Optional.of(transaction));
+        doNothing().when(transactionRepository).save(any(Transaction.class));
+
+        assertDoesNotThrow(() -> transactionService.deleteTransaction(1L));
+
+        verify(transactionRepository).save(transaction);
+        assertTrue(transaction.isDeleted());
+    }
+
+    @Test
+    void testDeleteTransactionNotFound() {
+        when(transactionRepository.findById(1L)).thenReturn(java.util.Optional.empty());
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
+            transactionService.deleteTransaction(1L);
+        });
+
+        assertEquals("Transaction not found", exception.getMessage());
+    }
+
+    @Test
+    void testGetAllTickers() {
+        List<String> tickers = Arrays.asList("AAPL", "PETR4");
+        when(transactionRepository.findAllTickers()).thenReturn(tickers);
+
+        List<String> result = transactionService.getAllTickers();
+
+        assertEquals(tickers, result);
+    }
+
+    @Test
+    void testGetPortfolio() {
+        List<String> tickers = Arrays.asList("AAPL");
+        when(transactionRepository.findAllTickers()).thenReturn(tickers);
+
+        AssetInfoDTO assetInfo = AssetInfoDTO.builder()
+                .ticker("AAPL")
+                .averagePrice(BigDecimal.valueOf(100))
+                .totalQuantity(BigDecimal.valueOf(10))
+                .totalInvested(BigDecimal.valueOf(1000))
+                .currentPrice(BigDecimal.valueOf(150))
+                .unrealizedPL(BigDecimal.valueOf(500))
+                .build();
+
+        when(assetService.getAssetInfo("AAPL", Collections.emptyList())).thenReturn(assetInfo);
+
+        List<AssetInfoDTO> portfolio = transactionService.getPortfolio();
+
+        assertEquals(1, portfolio.size());
+        assertEquals("AAPL", portfolio.get(0).getTicker());
+    }
+
+    @Test
+    void testGetTransactionHistory() {
+        Transaction transaction = new Transaction();
+        transaction.setId(1L);
+        transaction.setTicker("AAPL");
+        transaction.setType(Transaction.TransactionType.BUY);
+
+        List<Transaction> transactions = Collections.singletonList(transaction);
+        when(transactionRepository.findAllByTickerForAveragePrice("AAPL")).thenReturn(transactions);
+
+        List<TransactionResponseDTO> history = transactionService.getTransactionHistory("AAPL");
+
+        assertEquals(1, history.size());
+        assertEquals("AAPL", history.get(0).getTicker());
+    }
+}

@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * REST Controller para gerenciar transações de investimento.
@@ -42,7 +43,7 @@ public class TransactionController {
      * Obtém informações agregadas de um ativo.
      * 
      * @param ticker Ticker do ativo
-     * @return Informações do ativo (preço médio, saldo, total investido)
+     * @return Informações do ativo (preço médio, saldo, total investido, preço atual, P/L)
      */
     @GetMapping("/{ticker}/info")
     @Operation(summary = "Get comprehensive asset information")
@@ -76,5 +77,43 @@ public class TransactionController {
         BigDecimal balance = transactionService.getBalance(ticker);
         return ResponseEntity.ok(balance);
     }
-}
 
+    /**
+     * Obtém o histórico de transações para um ticker.
+     * 
+     * @param ticker Ticker do ativo
+     * @return Lista de transações
+     */
+    @GetMapping("/{ticker}/history")
+    @Operation(summary = "Get transaction history for a ticker")
+    public ResponseEntity<List<TransactionResponseDTO>> getTransactionHistory(@PathVariable String ticker) {
+        List<TransactionResponseDTO> history = transactionService.getTransactionHistory(ticker);
+        return ResponseEntity.ok(history);
+    }
+
+    /**
+     * Deleta uma transação (soft delete).
+     * 
+     * @param id ID da transação
+     * @return Resposta vazia
+     */
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Delete a transaction (soft delete)")
+    public ResponseEntity<Void> deleteTransaction(@PathVariable Long id) {
+        transactionService.deleteTransaction(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Obtém o lucro/prejuízo não realizado para um ticker.
+     * 
+     * @param ticker Ticker do ativo
+     * @return Lucro/prejuízo não realizado
+     */
+    @GetMapping("/{ticker}/profit-loss")
+    @Operation(summary = "Get unrealized profit/loss for a ticker")
+    public ResponseEntity<BigDecimal> getProfitLoss(@PathVariable String ticker) {
+        AssetInfoDTO assetInfo = transactionService.getAssetInfo(ticker);
+        return ResponseEntity.ok(assetInfo.getUnrealizedPL());
+    }
+}

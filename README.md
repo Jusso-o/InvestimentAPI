@@ -1,12 +1,15 @@
 # Investment Portfolio API
 
-Uma aplicação Spring Boot 3 para gerenciar transações de investimento, calcular preços médios e validar saldos com arquitetura em camadas bem definida.
+Uma aplicação Spring Boot 3 para gerenciar transações de investimento, calcular preços médios, validar saldos e calcular lucros/perdas com arquitetura em camadas bem definida.
 
 ## 🎯 Características
 
 - **Gerenciamento de Transações**: Registre compras e vendas de ativos (ações, FIIs, cripto).
 - **Cálculo Automático de Preço Médio**: Baseado em transações de compra.
 - **Validação de Saldo**: Impede venda acima da quantidade possuída.
+- **Cálculo de Lucro/Perda Não Realizado**: Com preços atuais mockados.
+- **Histórico de Transações**: Lista completa de transações por ativo.
+- **Portfólio Completo**: Visão geral de todos os ativos.
 - **Soft Delete**: Mantém auditoria com exclusão suave de transações.
 - **JPA Auditing**: Timestamps automáticos de criação e modificação.
 - **Tratamento Global de Exceções**: Respostas JSON padronizadas.
@@ -164,6 +167,67 @@ Obtém o saldo (quantidade) de um ativo.
 
 **Response (200):** `25`
 
+---
+
+### GET /api/transactions/{ticker}/profit-loss
+Calcula o lucro ou perda não realizado de um ativo.
+
+**Response (200):**
+```json
+{
+  "ticker": "AAPL",
+  "profitLoss": 500.00
+}
+```
+
+---
+
+### GET /api/transactions/history
+Obtém o histórico completo de transações.
+
+**Response (200):**
+```json
+[
+  {
+    "id": 1,
+    "ticker": "AAPL",
+    "quantity": 10,
+    "price": 150.00,
+    "type": "BUY",
+    "timestamp": "2026-05-05T10:30:00"
+  },
+  {
+    "id": 2,
+    "ticker": "AAPL",
+    "quantity": 5,
+    "price": 160.00,
+    "type": "SELL",
+    "timestamp": "2026-05-06T10:30:00"
+  }
+]
+```
+
+---
+
+### GET /api/portfolio
+Obtém a visão geral do portfólio.
+
+**Response (200):**
+```json
+{
+  "totalInvested": 3625.00,
+  "totalBalance": 5000.00,
+  "assets": [
+    {
+      "ticker": "AAPL",
+      "averagePrice": 145.00,
+      "totalQuantity": 25,
+      "totalInvested": 3625.00
+    }
+  ]
+}
+```
+
 ## 🧪 Testes
 
 ### Executar todos os testes
@@ -180,29 +244,47 @@ mvnw.cmd test
 ```
 src/test/java/investimentoAPI/InvestimentAp/
 ├── service/
-│   ├── AssetServiceTest (5 testes)
+│   ├── AssetServiceTest (7 testes)
 │   │  ├─ testCalculateAveragePrice
 │   │  ├─ testCalculateAveragePriceNoBuys
 │   │  ├─ testCalculateAveragePriceOnlyBuys
 │   │  ├─ testCalculateTotalInvested
 │   │  ├─ testCalculateTotalBalance
-│   │  └─ testCalculateTotalBalanceNegative
+│   │  ├─ testCalculateTotalBalanceNegative
+│   │  ├─ testCalculateUnrealizedPL
+│   │  └─ testCalculateUnrealizedPLZeroQuantity
 │   │
-│   └── TransactionServiceTest (5 testes)
-│      ├─ testExecuteTransactionBuy
-│      ├─ testExecuteTransactionSellInsufficientBalance
-│      ├─ testExecuteTransactionSellSufficientBalance
-│      ├─ testGetBalance
-│      └─ testExecuteTransactionValidation
+│   ├── TransactionServiceTest (8 testes)
+│   │  ├─ testExecuteTransactionBuy
+│   │  ├─ testExecuteTransactionSellInsufficientBalance
+│   │  ├─ testExecuteTransactionSellSufficientBalance
+│   │  ├─ testGetBalance
+│   │  ├─ testExecuteTransactionValidation
+│   │  ├─ testDeleteTransaction
+│   │  ├─ testDeleteTransactionNotFound
+│   │  ├─ testGetAllTickers
+│   │  ├─ testGetPortfolio
+│   │  └─ testGetTransactionHistory
+│   │
+│   └── PriceServiceTest (3 testes)
+│      ├─ testGetCurrentPriceKnownTicker
+│      ├─ testGetCurrentPriceUnknownTicker
+│      └─ testGetCurrentPriceCaseInsensitive
 │
 └── controller/
-   └── TransactionControllerTest (3 testes)
-      ├─ testExecuteTransactionBuy
-      ├─ testGetAssetInfo
-      └─ testGetBalance
+   ├── TransactionControllerTest (6 testes)
+   │  ├─ testExecuteTransactionBuy
+   │  ├─ testGetAssetInfo
+   │  ├─ testGetBalance
+   │  ├─ testGetTransactionHistory
+   │  ├─ testDeleteTransaction
+   │  └─ testGetProfitLoss
+   │
+   └── PortfolioControllerTest (1 teste)
+      └─ testGetPortfolio
 ```
 
-**Total**: 13 testes cobrindo Services e Controllers
+**Total**: 25 testes cobrindo Services, Controllers e novas funcionalidades
 
 ## 📊 Regras de Negócio
 
@@ -238,6 +320,10 @@ src/test/java/investimentoAPI/InvestimentAp/
 - `averagePrice`: BigDecimal
 - `totalQuantity`: BigDecimal
 - `totalInvested`: BigDecimal
+
+### ProfitLossDTO
+- `ticker`: String
+- `profitLoss`: BigDecimal
 
 ## 🏅 Padrões de Design
 
@@ -287,6 +373,24 @@ curl http://localhost:8080/api/transactions/AAPL/balance
 # Response: 70
 ```
 
+### 5. Calcular lucro/perda
+```bash
+curl http://localhost:8080/api/transactions/AAPL/profit-loss
+# Response: {"ticker":"AAPL", "profitLoss":500.00}
+```
+
+### 6. Obter histórico de transações
+```bash
+curl http://localhost:8080/api/transactions/history
+# Response: [{"id":1,"ticker":"AAPL","quantity":10,"price":150.00,"type":"BUY","timestamp":"2026-05-05T10:30:00"},{"id":2,"ticker":"AAPL","quantity":5,"price":160.00,"type":"SELL","timestamp":"2026-05-06T10:30:00"}]
+```
+
+### 7. Obter visão geral do portfólio
+```bash
+curl http://localhost:8080/api/portfolio
+# Response: {"totalInvested":3625.00,"totalBalance":5000.00,"assets":[{"ticker":"AAPL","averagePrice":145.00,"totalQuantity":25,"totalInvested":3625.00}]}
+```
+
 ## 💡 Princípios de Design
 
 1. **Separação de Responsabilidades**: Cada classe tem um propósito claro
@@ -309,5 +413,5 @@ MIT
 
 ---
 
-**Desenvolvido com ❤️ para demonstrar arquitetura escalável e boas práticas em Spring Boot**
+
 
